@@ -24,6 +24,15 @@ function getWebhookSecret(): string {
   return config.webhook.secret;
 }
 
+function secretsMatch(provided: string, expected: string): boolean {
+  const providedBuffer = Buffer.from(provided, 'utf8');
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+  return (
+    providedBuffer.length === expectedBuffer.length &&
+    crypto.timingSafeEqual(providedBuffer, expectedBuffer)
+  );
+}
+
 export function verifyGitLabSignature(body: string, signature: string): boolean {
   if (!signature) {
     logger.warn('No signature provided in webhook request');
@@ -42,7 +51,7 @@ export function verifyGitLabSignature(body: string, signature: string): boolean 
   // 2. SHA256 signature (starts with "sha256=")
 
   // Check if it's a direct secret token match
-  if (signature === webhookSecret) {
+  if (secretsMatch(signature, webhookSecret)) {
     logger.debug('Webhook verified using direct secret token');
     return true;
   }

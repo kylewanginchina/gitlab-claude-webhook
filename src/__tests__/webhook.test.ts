@@ -50,6 +50,12 @@ describe('Webhook Utils', () => {
       expect(verifyGitLabSignature(body, signature)).toBe(false);
     });
 
+    it('should reject a token that differs in length or in the last character', () => {
+      expect(verifyGitLabSignature('body', 'test-secre')).toBe(false);
+      expect(verifyGitLabSignature('body', 'test-secret-x')).toBe(false);
+      expect(verifyGitLabSignature('body', 'test-secreT')).toBe(false);
+    });
+
     it('should reject empty signature', () => {
       const body = 'test body';
       const signature = '';
