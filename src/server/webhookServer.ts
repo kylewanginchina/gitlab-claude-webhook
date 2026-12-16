@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import { createAdminRouter } from '../admin/adminRoutes';
@@ -103,7 +104,7 @@ export class WebhookServer {
         timestamp: new Date().toISOString(),
         uptime: process.uptime(),
         memory: process.memoryUsage(),
-        version: '1.0.0',
+        version,
         environment: process.env.NODE_ENV || 'development',
       };
       res.json(health);
@@ -112,7 +113,7 @@ export class WebhookServer {
     this.app.get('/', (req: Request, res: Response) => {
       res.json({
         service: 'GitLab Claude Webhook',
-        version: '1.0.0',
+        version,
         status: 'running',
       });
     });
