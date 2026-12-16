@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import express from 'express';
 import request from 'supertest';
+import { version } from '../../package.json';
 import { RuntimeConfigService } from '../admin/runtimeConfigService';
 import logger from '../utils/logger';
 import { config } from '../utils/config';
@@ -65,12 +66,16 @@ describe('WebhookServer admin integration', () => {
       env: { ADMIN_TOKEN: 'admin-secret' },
     });
 
-    await request(server.getApp()).get('/health').expect(200);
+    const root = await request(server.getApp()).get('/').expect(200);
+    const health = await request(server.getApp()).get('/health').expect(200);
+    expect(root.body.version).toBe(version);
+    expect(health.body.version).toBe(version);
     await request(server.getApp()).get('/api/admin/status').expect(401);
-    await request(server.getApp())
+    const status = await request(server.getApp())
       .get('/api/admin/status')
       .set('X-Admin-Key', 'admin-secret')
       .expect(200);
+    expect(status.body.version).toBe(version);
   });
 
   it('serves admin static files and falls back to index.html for admin SPA routes', async () => {

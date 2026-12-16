@@ -1,7 +1,16 @@
+FROM node:20-bookworm AS build
+WORKDIR /app
+COPY package*.json tsconfig.json ./
+COPY frontend/package*.json frontend/tsconfig.json frontend/vite.config.ts frontend/index.html ./frontend/
+RUN npm ci --ignore-scripts --no-audit --no-fund && npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+COPY src/ ./src/
+COPY frontend/src/ ./frontend/src/
+RUN npm run build:server && npm --prefix frontend run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
 FROM node:20-bookworm
 
-ARG DEBIAN_MIRROR=https://mirrors.aliyun.com/debian
-ARG DEBIAN_SECURITY_MIRROR=https://mirrors.aliyun.com/debian-security
+ARG DEBIAN_MIRROR=https://deb.debian.org/debian
+ARG DEBIAN_SECURITY_MIRROR=https://deb.debian.org/debian-security
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV CARGO_HOME=/home/claude/.cargo
@@ -10,9 +19,8 @@ ENV GOPATH=/home/claude/go
 ENV GOCACHE=/home/claude/.cache/go-build
 ENV PATH=/home/claude/.cargo/bin:/home/claude/go/bin:/app/node_modules/.bin:$PATH
 
-# Install shell, repository, and DeepFlow build tooling. This Debian-based image
-# is intended for automated review validation, not as a replacement for
-# DeepFlow's official release build images.
+# Install shell, repository, and build tooling. This Debian-based image
+# supports compilation and validation during automated reviews.
 RUN sed -i \
       -e "0,/URIs: .*/s#URIs: .*#URIs: ${DEBIAN_MIRROR}#" \
       -e "0,/URIs: .*/! s#URIs: .*#URIs: ${DEBIAN_SECURITY_MIRROR}#" \
@@ -51,9 +59,9 @@ RUN sed -i \
       zlib1g-dev && \
     rm -rf /var/lib/apt/lists/*
 
-ARG RUSTUP_INIT_URL=https://rsproxy.cn/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
-ARG RUSTUP_DIST_SERVER=https://rsproxy.cn
-ARG RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup
+ARG RUSTUP_INIT_URL=https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
+ARG RUSTUP_DIST_SERVER=https://static.rust-lang.org
+ARG RUSTUP_UPDATE_ROOT=https://static.rust-lang.org/rustup
 
 RUN groupadd --system --gid 1001 claude && \
     useradd --system --uid 1001 --gid claude --create-home --shell /bin/bash claude
@@ -70,7 +78,7 @@ RUN curl -fL --retry 5 --connect-timeout 20 --max-time 300 "$RUSTUP_INIT_URL" -o
       rustup component add rustfmt clippy && \
     chown -R claude:claude /home/claude/.cargo /home/claude/.rustup
 
-# Verify the DeepFlow toolchain commands are available at image build time.
+# Verify the toolchain commands are available at image build time.
 RUN command -v node && \
     command -v npm && \
     command -v rustup && \
@@ -99,27 +107,11 @@ RUN temp_dir="$(mktemp -d)" && \
     rm -rf "$temp_dir"
 
 WORKDIR /app
-
 COPY package*.json ./
-COPY tsconfig.json ./
-COPY frontend/package*.json ./frontend/
-COPY frontend/tsconfig.json ./frontend/
-COPY frontend/vite.config.ts ./frontend/
-COPY frontend/index.html ./frontend/
-
-RUN npm ci --ignore-scripts
-RUN npm --prefix frontend ci --ignore-scripts
-
-COPY src/ ./src/
-COPY frontend/src/ ./frontend/src/
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
 COPY review-skills/ ./review-skills/
 COPY .env.example ./
-
-RUN npm run build:server
-RUN npm --prefix frontend run build
-
-RUN npm prune --omit=dev
-RUN npm --prefix frontend prune --omit=dev
 
 RUN mkdir -p \
       /app/data \
@@ -129,15 +121,15 @@ RUN mkdir -p \
       /home/claude/.cargo/registry \
       /home/claude/.codex \
       /home/claude/.npm \
-      /home/claude/.rustup \
       /home/claude/go/pkg/mod \
-      /tmp/deepflow-work \
+      /tmp/toolchain-work \
       /tmp/gitlab-claude-work && \
     chown -R claude:claude \
       /app/data \
       /app/logs \
-      /home/claude \
-      /tmp/deepflow-work \
+      /home/claude/.cache /home/claude/.codex /home/claude/.npm /home/claude/go \
+      /home/claude/.cargo/git /home/claude/.cargo/registry \
+      /tmp/toolchain-work \
       /tmp/gitlab-claude-work
 
 USER claude
@@ -150,6 +142,6 @@ ENV npm_config_cache=/home/claude/.npm
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "const port = process.env.PORT || 3000; require('http').get(`http://localhost:${port}/health`, (res) => { process.exit(res.statusCode === 200 ? 0 : 1) }).on('error', () => process.exit(1))"
+  CMD ["node", "-e", "require('http').get('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health', res => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
 
 CMD ["node", "dist/index.js"]

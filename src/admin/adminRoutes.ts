@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import express from 'express';
 import { createAdminAuthMiddleware } from './adminAuth';
 import { ReviewCustomizationService } from './reviewCustomizationService';
@@ -90,7 +91,7 @@ export function createAdminRouter(options: CreateAdminRouterOptions): express.Ro
     res.json({
       status: 'ok',
       uptime: process.uptime(),
-      version: '1.0.0',
+      version,
       configLoaded: runtimeConfigService.isLoaded(),
       timestamp: new Date().toISOString(),
     });

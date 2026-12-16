@@ -1,6 +1,6 @@
 {
   "name": "gitlab-claude-webhook",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "GitLab webhook service for Claude Code CLI integration",
   "main": "dist/index.js",
   "scripts": {

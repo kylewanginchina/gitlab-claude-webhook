@@ -1,5 +1,6 @@
 services:
   gitlab-claude-webhook:
+    image: ${WEBHOOK_IMAGE:-gitlab-claude-webhook:latest}
     build: .
     container_name: gitlab-claude-webhook
     ports:

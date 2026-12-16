@@ -1,0 +1,29 @@
+services:
+  gitlab-claude-webhook:
+    image: ${WEBHOOK_IMAGE:-gitlab-claude-webhook:latest-toolchain}
+    build:
+      context: .
+      dockerfile: Dockerfile.toolchain
+    environment:
+      - GOPATH=/home/claude/go
+      - GOCACHE=/home/claude/.cache/go-build
+      - CARGO_HOME=/home/claude/.cargo
+      - RUSTUP_HOME=/home/claude/.rustup
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - webhook-work:/tmp/gitlab-claude-work
+      - toolchain-work:/tmp/toolchain-work
+      - toolchain-cargo-registry:/home/claude/.cargo/registry
+      - toolchain-cargo-git:/home/claude/.cargo/git
+      - toolchain-go-cache:/home/claude/.cache/go-build
+      - toolchain-go-mod-cache:/home/claude/go/pkg/mod
+      - toolchain-npm-cache:/home/claude/.npm
+
+volumes:
+  toolchain-cargo-registry:
+  toolchain-cargo-git:
+  toolchain-go-cache:
+  toolchain-go-mod-cache:
+  toolchain-npm-cache:
+  toolchain-work:

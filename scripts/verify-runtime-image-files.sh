@@ -41,6 +41,7 @@ require_dockerfile_contract() {
   local dockerfile="$1"
 
   require_line "$dockerfile" 'USER claude'
+  require_text "$dockerfile" 'CMD ["node", "-e",'
   reject_text "$dockerfile" 'ENTRYPOINT'
   reject_text "$dockerfile" 'docker-entrypoint.sh'
   reject_text "$dockerfile" 'su-exec'
@@ -49,7 +50,7 @@ require_dockerfile_contract() {
 
 require_no_runtime_entrypoint
 require_dockerfile_contract "$ROOT_DIR/Dockerfile"
-require_dockerfile_contract "$ROOT_DIR/Dockerfile.deepflow"
+require_dockerfile_contract "$ROOT_DIR/Dockerfile.toolchain"
 require_text "$ROOT_DIR/Dockerfile" 'adduser -S claude -u 1001 -G claude'
 
 require_line "$ROOT_DIR/docker-compose.yml" '      - ./logs:/app/logs'

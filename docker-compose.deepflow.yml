@@ -1,9 +1,10 @@
+# Compatibility overlay for existing deployments and their named volumes.
 services:
   gitlab-claude-webhook:
-    image: gitlab-claude-webhook-deepflow:latest
+    image: ${WEBHOOK_IMAGE:-gitlab-claude-webhook-deepflow:latest}
     build:
       context: .
-      dockerfile: Dockerfile.deepflow
+      dockerfile: Dockerfile.toolchain
       args:
         DEBIAN_MIRROR: ${DEEPFLOW_DEBIAN_MIRROR:-https://mirrors.aliyun.com/debian}
         DEBIAN_SECURITY_MIRROR: ${DEEPFLOW_DEBIAN_SECURITY_MIRROR:-https://mirrors.aliyun.com/debian-security}
