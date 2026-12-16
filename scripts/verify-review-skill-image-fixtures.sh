@@ -6,8 +6,8 @@ FIXTURE_DIR="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE_DIR"' EXIT
 
 # Copy only public build inputs needed by the structural checks; never copy .env.
-cp "$ROOT_DIR/Dockerfile" "$ROOT_DIR/Dockerfile.deepflow" \
-  "$ROOT_DIR/docker-compose.yml" "$ROOT_DIR/docker-compose.deepflow.yml" "$FIXTURE_DIR/"
+cp "$ROOT_DIR/Dockerfile" "$ROOT_DIR/Dockerfile.toolchain" \
+  "$ROOT_DIR/docker-compose.yml" "$ROOT_DIR/docker-compose.toolchain.yml" "$FIXTURE_DIR/"
 cp -R "$ROOT_DIR/review-skills" "$FIXTURE_DIR/review-skills"
 
 expect_rejected() {
@@ -24,10 +24,10 @@ expect_rejected() {
   fi
 }
 
-for image in runtime deepflow; do
+for image in runtime toolchain; do
   check="verify-$image-image-files.sh"
   dockerfile="Dockerfile"
-  if [[ "$image" == deepflow ]]; then dockerfile="Dockerfile.deepflow"; fi
+  if [[ "$image" == toolchain ]]; then dockerfile="Dockerfile.toolchain"; fi
   bash "$ROOT_DIR/scripts/$check" "$FIXTURE_DIR" >/dev/null
 
   cp "$FIXTURE_DIR/$dockerfile" "$FIXTURE_DIR/dockerfile.backup"

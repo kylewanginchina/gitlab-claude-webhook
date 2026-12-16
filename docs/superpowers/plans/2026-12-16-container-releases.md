@@ -4,8 +4,8 @@ Implement the [release design](../specs/2026-12-16-container-releases-design.md)
 
 ## Version and HTTP contract
 
-- [ ] Assert that `/`, `/health` and authenticated `/api/admin/status` return the package version in `src/__tests__/runtimeConfigIntegration.test.ts`. Verify the old constants fail after bumping to 1.0.1.
-- [ ] Read the root manifest in `src/server/webhookServer.ts` and `src/admin/adminRoutes.ts`. Check root and frontend manifests and lockfiles against stable version tags. Verify with `npm run type-check` and `npm test -- --runInBand`.
+- [x] Assert that `/`, `/health` and authenticated `/api/admin/status` return the package version in `src/__tests__/runtimeConfigIntegration.test.ts`. Verify the old constants fail after bumping to 1.0.1.
+- [x] Read the root manifest in `src/server/webhookServer.ts` and `src/admin/adminRoutes.ts`. Check root and frontend manifests and lockfiles against stable version tags. Verify with `npm run type-check` and `npm test -- --runInBand`.
 
 ## Images and publication
 

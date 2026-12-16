@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-DOCKERFILE="$ROOT_DIR/Dockerfile.deepflow"
-COMPOSE_FILE="$ROOT_DIR/docker-compose.deepflow.yml"
+DOCKERFILE="$ROOT_DIR/Dockerfile.toolchain"
+COMPOSE_FILE="$ROOT_DIR/docker-compose.toolchain.yml"
 
 require_file() {
   local file_path="$1"
@@ -79,7 +79,7 @@ for package in \
   require_text "$DOCKERFILE" "$package"
 done
 
-require_text "$DOCKERFILE" "https://rsproxy.cn/rustup/dist/x86_64-unknown-linux-gnu/rustup-init"
+require_text "$DOCKERFILE" "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init"
 require_text "$DOCKERFILE" "rustup component add rustfmt clippy"
 require_text "$DOCKERFILE" "cargo metadata --locked --format-version=1"
 require_line "$DOCKERFILE" 'USER claude'
@@ -90,31 +90,28 @@ reject_text "$DOCKERFILE" 'gosu'
 
 for volume in \
   webhook-work \
-  deepflow-cargo-registry \
-  deepflow-cargo-git \
-  deepflow-go-cache \
-  deepflow-go-mod-cache \
-  deepflow-npm-cache \
-  deepflow-work; do
+  toolchain-cargo-registry \
+  toolchain-cargo-git \
+  toolchain-go-cache \
+  toolchain-go-mod-cache \
+  toolchain-npm-cache \
+  toolchain-work; do
   require_text "$COMPOSE_FILE" "$volume"
 done
 
 require_line "$COMPOSE_FILE" '      - webhook-work:/tmp/gitlab-claude-work'
-require_line "$COMPOSE_FILE" '      - deepflow-work:/tmp/deepflow-work'
-require_line "$COMPOSE_FILE" '      - deepflow-cargo-registry:/home/claude/.cargo/registry'
-require_line "$COMPOSE_FILE" '      - deepflow-cargo-git:/home/claude/.cargo/git'
-require_line "$COMPOSE_FILE" '      - deepflow-go-cache:/home/claude/.cache/go-build'
-require_line "$COMPOSE_FILE" '      - deepflow-go-mod-cache:/home/claude/go/pkg/mod'
-require_line "$COMPOSE_FILE" '      - deepflow-npm-cache:/home/claude/.npm'
+require_line "$COMPOSE_FILE" '      - toolchain-work:/tmp/toolchain-work'
+require_line "$COMPOSE_FILE" '      - toolchain-cargo-registry:/home/claude/.cargo/registry'
+require_line "$COMPOSE_FILE" '      - toolchain-cargo-git:/home/claude/.cargo/git'
+require_line "$COMPOSE_FILE" '      - toolchain-go-cache:/home/claude/.cache/go-build'
+require_line "$COMPOSE_FILE" '      - toolchain-go-mod-cache:/home/claude/go/pkg/mod'
+require_line "$COMPOSE_FILE" '      - toolchain-npm-cache:/home/claude/.npm'
 
-require_text "$COMPOSE_FILE" "Dockerfile.deepflow"
-require_text "$COMPOSE_FILE" "gitlab-claude-webhook-deepflow"
-require_text "$COMPOSE_FILE" "DEEPFLOW_RUSTUP_INIT_URL"
-require_text "$COMPOSE_FILE" "DEEPFLOW_RUSTUP_DIST_SERVER"
-require_text "$COMPOSE_FILE" "DEEPFLOW_RUSTUP_UPDATE_ROOT"
+require_text "$COMPOSE_FILE" "Dockerfile.toolchain"
+require_text "$COMPOSE_FILE" "gitlab-claude-webhook:latest-toolchain"
 
 # Review skills must be copied into this image and present in the build context.
-require_line "$ROOT_DIR/Dockerfile.deepflow" 'COPY review-skills/ ./review-skills/'
+require_line "$ROOT_DIR/Dockerfile.toolchain" 'COPY review-skills/ ./review-skills/'
 for asset in review-skills/.claude-plugin/plugin.json review-skills/skills/mr-review-core/SKILL.md; do
   if [[ ! -s "$ROOT_DIR/$asset" ]]; then
     echo "Missing or empty review skill asset: $asset" >&2
@@ -126,4 +123,4 @@ require_line "$ROOT_DIR/review-skills/skills/mr-review-core/SKILL.md" 'name: mr-
 require_text "$ROOT_DIR/review-skills/skills/mr-review-core/SKILL.md" 'review-always: "true"'
 require_line "$ROOT_DIR/review-skills/skills/mr-review-core/SKILL.md" '# Merge request review methodology'
 
-echo "DeepFlow image files look structurally valid."
+echo "Toolchain image files look structurally valid."

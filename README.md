@@ -18,7 +18,7 @@
 - 审查结果可生成源码行链接并发布为 GitLab 行内讨论。
 - `/admin` 提供运行时配置与审查定制入口：Prompt Template、Review Prompt、Skill、Feedback 和 Proposal。
 - 运行时配置持久化保存，凭据按 provider 隔离；管理页面的新配置会由后续任务直接读取。
-- 可选使用包含 DeepFlow 工具链的容器镜像，以在任务中运行所需的构建或验证工具。
+- 提供标准版和工具链版两种容器镜像，同一版本使用相同的 Webhook、SDK 和审查规则。
 
 ## 快速开始
 
@@ -70,26 +70,56 @@ npm run build:admin
 npm run dev
 ```
 
-Docker 运行：
+### Docker 部署
+
+[GitHub Releases](https://github.com/kylewanginchina/gitlab-claude-webhook/releases) 提供 Linux amd64 镜像、对应的 GHCR 地址和摘要。生产环境建议固定版本或摘要。
+
+| 镜像 | 版本示例 | 滚动标签 | 用途 |
+| --- | --- | --- | --- |
+| 标准版 | `v1.0.1` | `latest` | 常规代码审查和编辑，包含 Git、Bash、curl 和 ripgrep |
+| 工具链版 | `v1.0.1-toolchain` | `latest-toolchain` | 额外提供 Rust/Cargo、Go、Protobuf、Clang/LLVM、CMake 和原生开发库，适合编译和验证任务 |
+
+先按上文配置 `.env`。两种镜像均以 UID/GID `1001:1001` 运行，挂载的 `data` 和 `logs` 目录需对该用户可写。标准版部署示例
 
 ```bash
 mkdir -p data logs
-docker compose up -d
-docker compose logs -f gitlab-claude-webhook
+export WEBHOOK_IMAGE=ghcr.io/kylewanginchina/gitlab-claude-webhook:v1.0.1
+docker pull "$WEBHOOK_IMAGE"
+docker compose up -d --no-build --pull never
 ```
 
-镜像直接以 UID/GID `1001:1001` 启动，容器从启动起即为非 root，也不会修改挂载目录的 ownership。部署前需确保 `./data` 和 `./logs` 对 UID/GID `1001:1001` 可写。除 `docker compose logs` 外，Winston 还会把错误日志和综合日志分别写入 `./logs/error.log` 与 `./logs/combined.log`。
-
-基础 `docker-compose.yml` 会将 Claude/Codex 默认超时和全部 `REVIEW_*` 设置注入容器；`WORK_DIR`、`DATA_DIR` 与 `LOG_DIR` 使用固定的容器路径。
-
-默认镜像只包含常规 Webhook 和 review 所需工具。需要在容器内执行 DeepFlow 编译或验证时，使用仓库提供的可选 DeepFlow 工具链镜像；该镜像增加 Rust/Cargo、Go、protobuf、Clang/LLVM、`libpcap`、`libelf`、`libbpf`、`make` 与 `pkg-config`，并为常用依赖提供缓存。该镜像用于自动化 Review/验证，不替代 DeepFlow 官方发布构建镜像和脚本。
-
-使用 DeepFlow compose overlay 构建并启动：
+工具链版使用额外的工作目录和 Cargo、Go、npm 缓存卷
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.deepflow.yml build gitlab-claude-webhook
-docker compose -f docker-compose.yml -f docker-compose.deepflow.yml up -d gitlab-claude-webhook
+export WEBHOOK_IMAGE=ghcr.io/kylewanginchina/gitlab-claude-webhook:v1.0.1-toolchain
+docker pull "$WEBHOOK_IMAGE"
+docker compose -f docker-compose.yml -f docker-compose.toolchain.yml up -d --no-build --pull never
 ```
+
+可将选定的 `WEBHOOK_IMAGE` 写入 `.env`，供后续 Compose 命令复用。使用旧版 `docker-compose.deepflow.yml` 的部署可继续使用原文件和工具链镜像，以保留原有卷名和挂载路径。需要从源码构建时，取消 `WEBHOOK_IMAGE` 设置，并将上述启动参数换为 `up -d --build`。
+
+如果 GHCR 需要登录或主机离线，从同一 Release 下载所需的 `.tar.gz` 和 `SHA256SUMS`，在下载目录执行以下命令，再用对应的 `WEBHOOK_IMAGE` 和 Compose 启动命令。此时可以跳过 `docker pull`。
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+docker load -i gitlab-claude-webhook-v1.0.1-toolchain-linux-amd64.tar.gz
+```
+
+### 发布新版本
+
+1. 在发布分支用 `npm version <版本号> --no-git-tag-version` 和 `npm --prefix frontend version <版本号> --no-git-tag-version` 更新前后端清单和锁文件。可在 `docs/releases/vX.Y.Z.md` 添加发布说明。
+2. 执行 `node scripts/release-version.cjs` 检查版本一致性，通过 PR 合入 `main`。镜像相关的 PR 会构建和测试两个镜像，不会推送制品。
+3. 在已验证的合并提交上创建并推送带注释的稳定版本标签。
+
+```bash
+git switch main
+git pull --ff-only
+tag=$(node scripts/release-version.cjs)
+git tag -a "$tag" -m "GitLab Claude Webhook $tag"
+git push origin "refs/tags/$tag"
+```
+
+[发布工作流](.github/workflows/release.yml) 检查标签和默认分支的历史，验证两种镜像的启动、版本接口和 CLI，再将版本标签与滚动标签推送到 GHCR，并创建包含镜像归档和校验值的 GitHub Release。工作流使用仓库的 `GITHUB_TOKEN`，需要 `contents: write` 和 `packages: write`。发布不会自动更新运行中的服务。服务升级或回滚时，选择目标版本重新运行相应部署命令。
 
 ## 使用方式
 

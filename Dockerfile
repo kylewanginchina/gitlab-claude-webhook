@@ -1,38 +1,24 @@
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json tsconfig.json ./
+COPY frontend/package*.json frontend/tsconfig.json frontend/vite.config.ts frontend/index.html ./frontend/
+RUN npm ci --ignore-scripts --no-audit --no-fund && npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+COPY src/ ./src/
+COPY frontend/src/ ./frontend/src/
+RUN npm run build:server && npm --prefix frontend run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
 FROM node:20-alpine
 
 # Install shell and repository tooling used by review/edit workflows
 RUN apk add --no-cache bash git curl ripgrep
 
-# Create app directory
 WORKDIR /app
-
-# Copy package files
 COPY package*.json ./
-COPY tsconfig.json ./
-COPY frontend/package*.json ./frontend/
-COPY frontend/tsconfig.json ./frontend/
-COPY frontend/vite.config.ts ./frontend/
-COPY frontend/index.html ./frontend/
-
-# Install dependencies (skip prepare script to avoid premature build)
-RUN npm ci --ignore-scripts
-RUN npm --prefix frontend ci --ignore-scripts
-
-# Copy source code, review skills, and .env.example
-COPY src/ ./src/
-COPY frontend/src/ ./frontend/src/
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
 COPY review-skills/ ./review-skills/
 COPY .env.example ./
 
-# Build the application
-RUN npm run build:server
-RUN npm --prefix frontend run build
-
-# Remove dev dependencies after build
-RUN npm prune --omit=dev
-RUN npm --prefix frontend prune --omit=dev
-
-# Create writable runtime directories
 RUN mkdir -p /tmp/gitlab-claude-work /app/data /app/logs
 
 # Create non-root user
@@ -59,6 +45,6 @@ EXPOSE 3000
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "const port = process.env.PORT || 3000; require('http').get(`http://localhost:${port}/health`, (res) => { process.exit(res.statusCode === 200 ? 0 : 1) }).on('error', () => process.exit(1))"
+  CMD ["node", "-e", "require('http').get('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health', res => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
 
 CMD ["node", "dist/index.js"]
